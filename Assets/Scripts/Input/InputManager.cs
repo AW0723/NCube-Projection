@@ -22,6 +22,15 @@ public class InputManager : MonoBehaviour
     public TMP_Dropdown rotationAxisADropdown;
     public TMP_Dropdown rotationAxisBDropdown;
 
+    [Header("Automatic rotation")]
+    public Button autoRotationButton;
+    public TMP_Text autoRotationButtonLabel;
+    public Slider autoRotationSpeedSlider;
+    public TMP_Text autoRotationSpeedLabel;
+    [SerializeField, Range(5, 60)] private float autoRotationSpeedDegrees = 18;
+
+    public bool IsAutoRotating { get; private set; }
+
     private bool positiveRotateHeldDown;
     private bool negativeRotateHeldDown;
 
@@ -38,6 +47,10 @@ public class InputManager : MonoBehaviour
         SwitchToDimension(initialDimension);
         rotationAxisADropdown.onValueChanged.AddListener(OnRotationAxesChanged);
         rotationAxisBDropdown.onValueChanged.AddListener(OnRotationAxesChanged);
+        autoRotationButton.onClick.AddListener(ToggleAutomaticRotation);
+        autoRotationSpeedSlider.SetValueWithoutNotify(autoRotationSpeedDegrees);
+        autoRotationSpeedSlider.onValueChanged.AddListener(SetAutomaticRotationSpeed);
+        RefreshAutomaticRotationControls();
     }
 
     private void PopulateDimensionDropdown()
@@ -78,13 +91,20 @@ public class InputManager : MonoBehaviour
     {
         bool dropdownOpen = dimensionDropdown.IsExpanded || translationAxisDropdown.IsExpanded ||
             rotationAxisADropdown.IsExpanded || rotationAxisBDropdown.IsExpanded;
-        if ((!dropdownOpen && (Input.GetKey(KeyCode.LeftArrow) || Input.GetKey(KeyCode.A))) || negativeRotateHeldDown)
+        if (!dropdownOpen)
         {
-            PerformRotation(-keySensitivity * Time.deltaTime);
-        }
-        if ((!dropdownOpen && (Input.GetKey(KeyCode.RightArrow) || Input.GetKey(KeyCode.D))) || positiveRotateHeldDown)
-        {
-            PerformRotation(keySensitivity * Time.deltaTime);
+            bool negative = Input.GetKey(KeyCode.LeftArrow) || Input.GetKey(KeyCode.A) || negativeRotateHeldDown;
+            bool positive = Input.GetKey(KeyCode.RightArrow) || Input.GetKey(KeyCode.D) || positiveRotateHeldDown;
+            if (negative || positive)
+            {
+                SetAutomaticRotation(false);
+                int direction = (positive ? 1 : 0) - (negative ? 1 : 0);
+                if (direction != 0) { PerformRotation(direction * keySensitivity * Time.deltaTime); }
+            }
+            else if (IsAutoRotating && Application.isFocused)
+            {
+                PerformRotation(autoRotationSpeedDegrees * Mathf.Deg2Rad * Time.deltaTime);
+            }
         }
         if (Input.GetAxis("Mouse ScrollWheel") != 0 &&
             (EventSystem.current == null || !EventSystem.current.IsPointerOverGameObject()))
@@ -124,9 +144,11 @@ public class InputManager : MonoBehaviour
 
     private void SwitchToDimension(int dimension)
     {
+        SetAutomaticRotation(false);
         ReleaseRotationButtons();
         nCubeController.SetupWithDimension(dimension);
         PopulateDropdowns(dimension);
+        RefreshAutomaticRotationControls();
     }
 
     public void PerformTranslation(float amount)
@@ -146,6 +168,7 @@ public class InputManager : MonoBehaviour
 
     public void RandomizeRotation()
     {
+        SetAutomaticRotation(false);
         nCubeController.RandomizeRotation();
         nCubeController.FindIntersection();
     }
@@ -157,7 +180,38 @@ public class InputManager : MonoBehaviour
         translationSlider.SetValueWithoutNotify(0);
     }
 
-    private void OnRotationAxesChanged(int value) => ReleaseRotationButtons();
+    public void ToggleAutomaticRotation() => SetAutomaticRotation(!IsAutoRotating);
+
+    public void SetAutomaticRotation(bool playing)
+    {
+        playing = playing && rotationAxisADropdown.value != rotationAxisBDropdown.value;
+        if (IsAutoRotating == playing) { return; }
+        IsAutoRotating = playing;
+        ReleaseRotationButtons();
+        RefreshAutomaticRotationControls();
+    }
+
+    public void SetAutomaticRotationSpeed(float degreesPerSecond)
+    {
+        autoRotationSpeedDegrees = Mathf.Clamp(degreesPerSecond, 5, 60);
+        autoRotationSpeedSlider.SetValueWithoutNotify(autoRotationSpeedDegrees);
+        RefreshAutomaticRotationControls();
+    }
+
+    private void RefreshAutomaticRotationControls()
+    {
+        autoRotationButton.interactable = rotationAxisADropdown.value != rotationAxisBDropdown.value;
+        autoRotationButtonLabel.text = IsAutoRotating ? "Pause rotation" : "Play rotation";
+        autoRotationSpeedLabel.text = autoRotationSpeedDegrees.ToString("0",
+            System.Globalization.CultureInfo.InvariantCulture) + "°/s";
+    }
+
+    private void OnRotationAxesChanged(int value)
+    {
+        ReleaseRotationButtons();
+        if (rotationAxisADropdown.value == rotationAxisBDropdown.value) { SetAutomaticRotation(false); }
+        RefreshAutomaticRotationControls();
+    }
 
     private void ReleaseRotationButtons()
     {
@@ -165,11 +219,19 @@ public class InputManager : MonoBehaviour
         negativeRotateHeldDown = false;
     }
 
-    private void OnDisable() => ReleaseRotationButtons();
+    private void OnDisable()
+    {
+        SetAutomaticRotation(false);
+        ReleaseRotationButtons();
+    }
 
     private void OnApplicationFocus(bool hasFocus)
     {
-        if (!hasFocus) { ReleaseRotationButtons(); }
+        if (!hasFocus)
+        {
+            SetAutomaticRotation(false);
+            ReleaseRotationButtons();
+        }
     }
 
     private void OnDestroy()
@@ -178,10 +240,14 @@ public class InputManager : MonoBehaviour
             rotationAxisADropdown.onValueChanged.RemoveListener(OnRotationAxesChanged);
         if (rotationAxisBDropdown != null)
             rotationAxisBDropdown.onValueChanged.RemoveListener(OnRotationAxesChanged);
+        if (autoRotationButton != null)
+            autoRotationButton.onClick.RemoveListener(ToggleAutomaticRotation);
+        if (autoRotationSpeedSlider != null)
+            autoRotationSpeedSlider.onValueChanged.RemoveListener(SetAutomaticRotationSpeed);
     }
 
-    public void OnPositiveRotateButtonDown() { positiveRotateHeldDown = true; }
+    public void OnPositiveRotateButtonDown() { SetAutomaticRotation(false); positiveRotateHeldDown = true; }
     public void OnPositiveRotateButtonUp() { positiveRotateHeldDown = false; }
-    public void OnNegativeRotateButtonDown() { negativeRotateHeldDown = true; }
+    public void OnNegativeRotateButtonDown() { SetAutomaticRotation(false); negativeRotateHeldDown = true; }
     public void OnNegativeRotateButtonUp() { negativeRotateHeldDown = false; }
 }

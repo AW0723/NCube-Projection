@@ -15,6 +15,7 @@ public class ProjectionHUD : MonoBehaviour
     private int previousDimension = -1;
     private int previousAxisA = -1;
     private int previousAxisB = -1;
+    private bool previousAutoRotating;
     private float previousPosition = float.NaN;
     private Color secondaryColor = new Color32(171, 171, 167, 255);
     private Color warningColor = new Color32(218, 179, 130, 255);
@@ -50,15 +51,16 @@ public class ProjectionHUD : MonoBehaviour
 
         int axisA = input.rotationAxisADropdown.value;
         int axisB = input.rotationAxisBDropdown.value;
-        if (axisA != previousAxisA || axisB != previousAxisB)
+        if (axisA != previousAxisA || axisB != previousAxisB || input.IsAutoRotating != previousAutoRotating)
         {
             previousAxisA = axisA;
             previousAxisB = axisB;
+            previousAutoRotating = input.IsAutoRotating;
             bool validPlane = axisA != axisB;
             negativeRotation.interactable = validPlane;
             positiveRotation.interactable = validPlane;
             rotationHint.text = validPlane
-                ? "Hold a direction to rotate in this plane."
+                ? (input.IsAutoRotating ? "Rotating in the selected plane." : "Hold a direction to rotate in this plane.")
                 : "Choose two different axes to rotate.";
             rotationHint.color = validPlane ? secondaryColor : warningColor;
         }
