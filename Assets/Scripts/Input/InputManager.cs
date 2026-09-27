@@ -33,8 +33,11 @@ public class InputManager : MonoBehaviour
     // Start is called before the first frame update
     void Start()
     {
+        initialDimension = Mathf.Clamp(initialDimension, 3, MAX_DIMENSION);
         PopulateDimensionDropdown();
         SwitchToDimension(initialDimension);
+        rotationAxisADropdown.onValueChanged.AddListener(OnRotationAxesChanged);
+        rotationAxisBDropdown.onValueChanged.AddListener(OnRotationAxesChanged);
     }
 
     private void PopulateDimensionDropdown()
@@ -46,7 +49,7 @@ public class InputManager : MonoBehaviour
             options.Add(i.ToString());
         }
         dimensionDropdown.AddOptions(options);
-        dimensionDropdown.value = initialDimension - 3;
+        dimensionDropdown.SetValueWithoutNotify(initialDimension - 3);
     }
 
     private void PopulateDropdowns(int dimension)
@@ -64,23 +67,27 @@ public class InputManager : MonoBehaviour
         rotationAxisADropdown.AddOptions(options);
         rotationAxisBDropdown.AddOptions(options);
 
-        translationAxisDropdown.value = options.Count - 1;
-        rotationAxisADropdown.value = 0;
-        rotationAxisBDropdown.value = options.Count - 1;
+        translationAxisDropdown.SetValueWithoutNotify(options.Count - 1);
+        rotationAxisADropdown.SetValueWithoutNotify(0);
+        rotationAxisBDropdown.SetValueWithoutNotify(options.Count - 1);
+        translationSlider.SetValueWithoutNotify(0);
     }
 
     // Update is called once per frame
     void Update()
     {
-        if (Input.GetKey(KeyCode.LeftArrow) || Input.GetKey(KeyCode.A) || negativeRotateHeldDown)
+        bool dropdownOpen = dimensionDropdown.IsExpanded || translationAxisDropdown.IsExpanded ||
+            rotationAxisADropdown.IsExpanded || rotationAxisBDropdown.IsExpanded;
+        if ((!dropdownOpen && (Input.GetKey(KeyCode.LeftArrow) || Input.GetKey(KeyCode.A))) || negativeRotateHeldDown)
         {
             PerformRotation(-keySensitivity * Time.deltaTime);
         }
-        if (Input.GetKey(KeyCode.RightArrow) || Input.GetKey(KeyCode.D) || positiveRotateHeldDown)
+        if ((!dropdownOpen && (Input.GetKey(KeyCode.RightArrow) || Input.GetKey(KeyCode.D))) || positiveRotateHeldDown)
         {
             PerformRotation(keySensitivity * Time.deltaTime);
         }
-        if (Input.GetAxis("Mouse ScrollWheel") != 0)
+        if (Input.GetAxis("Mouse ScrollWheel") != 0 &&
+            (EventSystem.current == null || !EventSystem.current.IsPointerOverGameObject()))
         {
             float moveDistance = Input.GetAxis("Mouse ScrollWheel") * scrollSensitivity * Time.deltaTime;
             Vector3 finalPos = mainCamera.transform.localPosition + Vector3.forward * moveDistance;
@@ -89,7 +96,7 @@ public class InputManager : MonoBehaviour
                 mainCamera.transform.localPosition = finalPos;
             }
         }
-        if (Input.GetKeyDown(KeyCode.R))
+        if (!dropdownOpen && Input.GetKeyDown(KeyCode.R))
         {
             RandomizeRotation();
         }
@@ -103,17 +110,21 @@ public class InputManager : MonoBehaviour
     }
     public void OnTranslationAxisChanged(int value)
     {
-        translationSlider.value = nCubeController.Origin[value];
+        translationSlider.SetValueWithoutNotify(nCubeController.Origin[value]);
     }
 
     public void OnTranslationSliderUp()
     {
-        EventSystem.current.SetSelectedGameObject(null);
+        if (EventSystem.current != null)
+        {
+            EventSystem.current.SetSelectedGameObject(null);
+        }
     }
     #endregion
 
     private void SwitchToDimension(int dimension)
     {
+        ReleaseRotationButtons();
         nCubeController.SetupWithDimension(dimension);
         PopulateDropdowns(dimension);
     }
@@ -143,7 +154,30 @@ public class InputManager : MonoBehaviour
     {
         nCubeController.ResetTranslation();
         nCubeController.FindIntersection();
-        translationSlider.value = 0;
+        translationSlider.SetValueWithoutNotify(0);
+    }
+
+    private void OnRotationAxesChanged(int value) => ReleaseRotationButtons();
+
+    private void ReleaseRotationButtons()
+    {
+        positiveRotateHeldDown = false;
+        negativeRotateHeldDown = false;
+    }
+
+    private void OnDisable() => ReleaseRotationButtons();
+
+    private void OnApplicationFocus(bool hasFocus)
+    {
+        if (!hasFocus) { ReleaseRotationButtons(); }
+    }
+
+    private void OnDestroy()
+    {
+        if (rotationAxisADropdown != null)
+            rotationAxisADropdown.onValueChanged.RemoveListener(OnRotationAxesChanged);
+        if (rotationAxisBDropdown != null)
+            rotationAxisBDropdown.onValueChanged.RemoveListener(OnRotationAxesChanged);
     }
 
     public void OnPositiveRotateButtonDown() { positiveRotateHeldDown = true; }
