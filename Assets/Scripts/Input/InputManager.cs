@@ -8,7 +8,7 @@ public class InputManager : MonoBehaviour
 {
     public NCubeController nCubeController;
     public GameObject mainCamera;
-    public int initialDimension = 7;
+    public int initialDimension = 4;
 
     // Cube settings
     public TMP_Dropdown dimensionDropdown;
@@ -30,6 +30,8 @@ public class InputManager : MonoBehaviour
     [SerializeField, Range(5, 60)] private float autoRotationSpeedDegrees = 18;
 
     public bool IsAutoRotating { get; private set; }
+    public bool AllowKeyboardRotation { get; set; } = true;
+    public bool AllowRandomizeShortcut { get; set; } = true;
 
     private bool positiveRotateHeldDown;
     private bool negativeRotateHeldDown;
@@ -93,8 +95,8 @@ public class InputManager : MonoBehaviour
             rotationAxisADropdown.IsExpanded || rotationAxisBDropdown.IsExpanded;
         if (!dropdownOpen)
         {
-            bool negative = Input.GetKey(KeyCode.LeftArrow) || Input.GetKey(KeyCode.A) || negativeRotateHeldDown;
-            bool positive = Input.GetKey(KeyCode.RightArrow) || Input.GetKey(KeyCode.D) || positiveRotateHeldDown;
+            bool negative = (AllowKeyboardRotation && (Input.GetKey(KeyCode.LeftArrow) || Input.GetKey(KeyCode.A))) || negativeRotateHeldDown;
+            bool positive = (AllowKeyboardRotation && (Input.GetKey(KeyCode.RightArrow) || Input.GetKey(KeyCode.D))) || positiveRotateHeldDown;
             if (negative || positive)
             {
                 SetAutomaticRotation(false);
@@ -116,7 +118,7 @@ public class InputManager : MonoBehaviour
                 mainCamera.transform.localPosition = finalPos;
             }
         }
-        if (!dropdownOpen && Input.GetKeyDown(KeyCode.R))
+        if (AllowRandomizeShortcut && !dropdownOpen && Input.GetKeyDown(KeyCode.R))
         {
             RandomizeRotation();
         }
@@ -148,6 +150,21 @@ public class InputManager : MonoBehaviour
         ReleaseRotationButtons();
         nCubeController.SetupWithDimension(dimension);
         PopulateDropdowns(dimension);
+        RefreshAutomaticRotationControls();
+    }
+
+    public void ResetForTutorial(int dimension, int axisA, int axisB, int translationAxis)
+    {
+        if (dimension < 3 || dimension > MAX_DIMENSION || axisA < 1 || axisA > dimension ||
+            axisB < 1 || axisB > dimension || axisA == axisB || translationAxis < 1 || translationAxis > dimension)
+            throw new System.ArgumentException("Tutorial dimensions and axes must define a valid rotation plane.");
+
+        SwitchToDimension(dimension);
+        dimensionDropdown.SetValueWithoutNotify(dimension - 3);
+        rotationAxisADropdown.SetValueWithoutNotify(axisA - 1);
+        rotationAxisBDropdown.SetValueWithoutNotify(axisB - 1);
+        translationAxisDropdown.SetValueWithoutNotify(translationAxis - 1);
+        SetAutomaticRotationSpeed(18);
         RefreshAutomaticRotationControls();
     }
 
