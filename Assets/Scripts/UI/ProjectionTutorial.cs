@@ -28,20 +28,24 @@ public class ProjectionTutorial : MonoBehaviour
     private float translationMaximum;
 
     private const string IntroPreference = "NCube.IntroCompleted.v1";
+    private const int FourthDimensionRotationStep = 2;
+    private const int MovementStep = 3;
+    private const int FinalStep = 4;
     private int tutorialStep;
+    private bool IsRotationLesson => tutorialStep == 1 || tutorialStep == FourthDimensionRotationStep;
     public bool IsTutorialActive { get; private set; }
 
     private static readonly string[] TutorialTitles =
     {
-        "Meet the cube", "Try turning it", "Move through a 4D cube",
-        "Turn through the fourth dimension", "You're ready to explore"
+        "Meet the cube", "Try turning it", "Turn through the fourth dimension",
+        "Move through a 4D cube", "You're ready to explore"
     };
     private static readonly string[] TutorialDescriptions =
     {
         "This is an ordinary 3D cube. Soon you'll explore slices of shapes with more dimensions. Let's start with one simple action at a time.",
         "In the ROTATION panel on the right, press Play rotation or hold a direction button. Watch the cube turn without changing shape. Right-drag the cube to look around it.",
-        "This 4D cube starts tilted into the fourth direction. In TRANSLATION on the right, slowly drag Position left or right. Watch the slice taper away. Reset position brings it back.",
-        "In ROTATION on the right, axes 1 and 4 are selected. Press Play rotation or hold a direction. The 3D slice changes shape as different parts pass through it.",
+        "In ROTATION on the right, axes 1 and 4 are selected. Press Play rotation or hold a direction to tilt this 4D cube through the fourth dimension. Watch the 3D slice change shape.",
+        "Keep the rotation you just tried. Rotation is paused. In TRANSLATION on the right, slowly drag Position along axis 4. Watch the slice shrink and disappear. Reset position brings it back.",
         "Keep exploring this 4D slice with the controls on the right. Choose Explore to reveal all the controls. Your shape, view, and rotation will carry over."
     };
 
@@ -81,12 +85,6 @@ public class ProjectionTutorial : MonoBehaviour
     {
         input.ResetForTutorial(fourthDimension ? 4 : 3, 1, fourthDimension ? 4 : 2,
             fourthDimension ? 4 : 3);
-        if (fourthDimension)
-        {
-            input.nCubeController.Rotate(1, 4, 30 * Mathf.Deg2Rad);
-            input.nCubeController.Rotate(2, 4, 25 * Mathf.Deg2Rad);
-            input.nCubeController.Rotate(3, 4, 20 * Mathf.Deg2Rad);
-        }
         input.nCubeController.FindIntersection();
         viewCamera.SetLocalPositionAndRotation(cameraPosition, cameraRotation);
         if (viewRig != null) { viewRig.SetLocalPositionAndRotation(rigPosition, rigRotation); }
@@ -110,12 +108,28 @@ public class ProjectionTutorial : MonoBehaviour
 
     private void SetTutorialStep(int step)
     {
+        int previousStep = tutorialStep;
         tutorialStep = Mathf.Clamp(step, 0, TutorialTitles.Length - 1);
-        input.AllowKeyboardRotation = tutorialStep == 1 || tutorialStep >= 3;
+        input.AllowKeyboardRotation = IsRotationLesson || tutorialStep == FinalStep;
         input.AllowRandomizeShortcut = false;
-        // The final page is a continuation of the live scene, including its camera,
-        // chosen axes, translation and playback. It must not reset the lesson.
-        if (tutorialStep < 4) { ResetLessonCube(tutorialStep >= 2); }
+        if (tutorialStep < FourthDimensionRotationStep) { ResetLessonCube(false); }
+        else if (tutorialStep == FourthDimensionRotationStep)
+        {
+            if (previousStep < FourthDimensionRotationStep) { ResetLessonCube(true); }
+            // Returning from movement recenters the slice without undoing its rotation.
+            else { input.ResetTranslation(); }
+        }
+        else if (tutorialStep == MovementStep)
+        {
+            // Preserve the rotation and view the user just created. Stop both forms
+            // of rotation before hiding that panel so movement is the only change.
+            input.SetAutomaticRotation(false);
+            input.OnPositiveRotateButtonUp();
+            input.OnNegativeRotateButtonUp();
+            input.translationAxisDropdown.SetValueWithoutNotify(3);
+            input.translationSlider.SetValueWithoutNotify(input.nCubeController.Origin[3]);
+        }
+        // The final page continues the live cube and view without resetting them.
         RefreshPresentation();
     }
 
@@ -137,23 +151,23 @@ public class ProjectionTutorial : MonoBehaviour
         // Match the focus border to the current theme, including theme changes.
         if (rotationFocus.effectColor != heading.color) { rotationFocus.effectColor = heading.color; }
         if (translationFocus.effectColor != heading.color) { translationFocus.effectColor = heading.color; }
-        if (tutorialStep == 2) { UpdateStepLabel(); }
+        if (tutorialStep == MovementStep) { UpdateStepLabel(); }
     }
 
     private void RefreshPresentation()
     {
         foreach (GameObject control in explorerControls) { control.SetActive(!IsTutorialActive); }
-        rotationPanel.SetActive(!IsTutorialActive || tutorialStep == 1 || tutorialStep >= 3);
-        translationPanel.SetActive(!IsTutorialActive || tutorialStep == 2 || tutorialStep == 4);
-        rotationFocus.enabled = IsTutorialActive && (tutorialStep == 1 || tutorialStep == 3);
-        translationFocus.enabled = IsTutorialActive && tutorialStep == 2;
+        rotationPanel.SetActive(!IsTutorialActive || IsRotationLesson || tutorialStep == FinalStep);
+        translationPanel.SetActive(!IsTutorialActive || tutorialStep == MovementStep || tutorialStep == FinalStep);
+        rotationFocus.enabled = IsTutorialActive && IsRotationLesson;
+        translationFocus.enabled = IsTutorialActive && tutorialStep == MovementStep;
         // Keep the movement lesson on the fourth axis and make the useful portion
         // of the continuous slider easier to explore. Restore the explorer's range.
-        bool movementLesson = IsTutorialActive && tutorialStep == 2;
+        bool movementLesson = IsTutorialActive && tutorialStep == MovementStep;
         input.translationAxisDropdown.interactable = !movementLesson;
         input.translationSlider.minValue = movementLesson ? -2.1f : translationMinimum;
         input.translationSlider.maxValue = movementLesson ? 2.1f : translationMaximum;
-        randomizeButton.interactable = !IsTutorialActive || tutorialStep == 4;
+        randomizeButton.interactable = !IsTutorialActive || tutorialStep == FinalStep;
         tutorialPanel.SetActive(IsTutorialActive);
         startTutorialButton.gameObject.SetActive(!IsTutorialActive);
         previousButton.gameObject.SetActive(tutorialStep > 0);
@@ -171,9 +185,9 @@ public class ProjectionTutorial : MonoBehaviour
     {
         if (IsTutorialActive)
         {
-            string context = tutorialStep == 2
+            string context = tutorialStep == MovementStep
                 ? "AXIS 4: " + input.translationSlider.value.ToString("+0.00;-0.00;0.00", System.Globalization.CultureInfo.InvariantCulture)
-                : tutorialStep == 1 || tutorialStep == 3 ? "TRY ROTATION ON THE RIGHT" : "TAKE YOUR TIME";
+                : IsRotationLesson ? "TRY ROTATION ON THE RIGHT" : "TAKE YOUR TIME";
             stepLabel.text = $"{tutorialStep + 1} OF {TutorialTitles.Length}  /  {context}";
         }
     }
