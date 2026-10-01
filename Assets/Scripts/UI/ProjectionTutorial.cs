@@ -34,6 +34,7 @@ public class ProjectionTutorial : MonoBehaviour
     private int tutorialStep;
     private bool IsRotationLesson => tutorialStep == 1 || tutorialStep == FourthDimensionRotationStep;
     public bool IsTutorialActive { get; private set; }
+    public int CurrentStep => tutorialStep;
 
     private static readonly string[] TutorialTitles =
     {
@@ -47,6 +48,14 @@ public class ProjectionTutorial : MonoBehaviour
         "In ROTATION on the right, axes 1 and 4 are selected. Press Play rotation or hold a direction to tilt this 4D cube through the fourth dimension. Watch the 3D slice change shape.",
         "Keep the rotation you just tried. Rotation is paused. In TRANSLATION on the right, slowly drag Position along axis 4. Watch the slice shrink and disappear. Reset position brings it back.",
         "Keep exploring this 4D slice with the controls on the right. Choose Explore to reveal all the controls. Your shape, view, and rotation will carry over."
+    };
+    private static readonly string[] MobileTutorialDescriptions =
+    {
+        TutorialDescriptions[0],
+        "Open ROTATE below, then press Play rotation or hold a direction button. Watch the cube turn without changing shape. Drag the cube to look around it.",
+        "Open ROTATE below. Axes 1 and 4 are selected. Press Play rotation or hold a direction to tilt the 4D cube. Watch its 3D slice change shape.",
+        "Keep the rotation you just tried. Open MOVE below and slowly drag Position along axis 4. Watch the slice shrink and disappear. Reset position brings it back.",
+        "Keep exploring this 4D slice. Choose Explore to reveal all the controls. Your shape, view, and rotation will carry over."
     };
 
     private Transform viewCamera;
@@ -154,7 +163,7 @@ public class ProjectionTutorial : MonoBehaviour
         if (tutorialStep == MovementStep) { UpdateStepLabel(); }
     }
 
-    private void RefreshPresentation()
+    public void RefreshPresentation()
     {
         foreach (GameObject control in explorerControls) { control.SetActive(!IsTutorialActive); }
         rotationPanel.SetActive(!IsTutorialActive || IsRotationLesson || tutorialStep == FinalStep);
@@ -175,7 +184,7 @@ public class ProjectionTutorial : MonoBehaviour
         if (IsTutorialActive)
         {
             tutorialTitle.text = TutorialTitles[tutorialStep];
-            description.text = TutorialDescriptions[tutorialStep];
+            description.text = IsMobileLayout ? MobileTutorialDescriptions[tutorialStep] : TutorialDescriptions[tutorialStep];
             nextLabel.text = tutorialStep == 0 ? "Start" : tutorialStep == TutorialTitles.Length - 1 ? "Explore" : "Next";
         }
         UpdateStepLabel();
@@ -185,12 +194,20 @@ public class ProjectionTutorial : MonoBehaviour
     {
         if (IsTutorialActive)
         {
+            if (IsMobileLayout && tutorialStep > 0 && tutorialStep < FinalStep)
+            {
+                stepLabel.text = $"{tutorialStep + 1} OF {TutorialTitles.Length}  /  TAP {(tutorialStep == MovementStep ? "MOVE" : "ROTATE")} BELOW";
+                return;
+            }
             string context = tutorialStep == MovementStep
                 ? "AXIS 4: " + input.translationSlider.value.ToString("+0.00;-0.00;0.00", System.Globalization.CultureInfo.InvariantCulture)
                 : IsRotationLesson ? "TRY ROTATION ON THE RIGHT" : "TAKE YOUR TIME";
             stepLabel.text = $"{tutorialStep + 1} OF {TutorialTitles.Length}  /  {context}";
         }
     }
+
+    private bool IsMobileLayout => Screen.width < 750 ||
+        (Screen.height < 750 && Screen.width < 1000) || Application.isMobilePlatform;
 
     private void OnDestroy()
     {

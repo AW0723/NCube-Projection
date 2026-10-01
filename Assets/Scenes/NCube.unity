@@ -165,6 +165,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MouseDragRotate
   rotateSpeed: 2.5
+  viewCamera: {fileID: 963194227}
+  touchRotateSpeed: 0.2
+  pinchZoomSpeed: 0.01
 --- !u!1 &48427027
 GameObject:
   m_ObjectHideFlags: 0
@@ -1628,6 +1631,7 @@ GameObject:
   - component: {fileID: 410381601}
   - component: {fileID: 410381600}
   - component: {fileID: 2000004094}
+  - component: {fileID: 2000004500}
   m_Layer: 5
   m_Name: Canvas
   m_TagString: Untagged
@@ -14058,3 +14062,31 @@ MonoBehaviour:
   m_hasFontAssetChanged: 0
   m_baseMaterial: {fileID: 0}
   m_maskOffset: {x: 0, y: 0, z: 0, w: 0}
+--- !u!114 &2000004500
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 410381599}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 171e22c5be4d4a4ca1691d3a62e8a255, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  scaler: {fileID: 410381601}
+  tutorial: {fileID: 2000004094}
+  sceneCamera: {fileID: 963194227}
+  buttonTemplate: {fileID: 2000004404}
+  intro: {fileID: 1846541135}
+  badge: {fileID: 2000000115}
+  tutorialCard: {fileID: 2000004001}
+  startTutorial: {fileID: 2000004401}
+  cubePanel: {fileID: 832501915}
+  rotationPanel: {fileID: 1856599055}
+  translationPanel: {fileID: 1213935756}
+  themeButton: {fileID: 2000002001}
+  credit: {fileID: 427451806}
+  orbitHelp: {fileID: 2000000187}
+  zoomHelp: {fileID: 2000000201}
+  viewHeading: {fileID: 2000000171}
