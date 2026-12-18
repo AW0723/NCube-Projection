@@ -156,7 +156,18 @@ public class ProjectionMobileLayout : MonoBehaviour
         float height = Screen.height / scaler.scaleFactor;
         float cardWidth = Mathf.Min(360, width - 32);
         Place(badge, 16, -16, cardWidth, 40, true);
-        Place(tutorialCard, 16, -68, cardWidth, 324, true);
+        if (Screen.width > Screen.height)
+        {
+            Place(tutorialCard, 16, -68, cardWidth, 324, true);
+        }
+        else
+        {
+            // Keep the lesson beside the controls and reserve room for the cube above it.
+            float guideScale = Mathf.Clamp((height - 328) / 324, 0.45f, 1);
+            Place(tutorialCard, (width - cardWidth * guideScale) / 2,
+                128 + 324 * guideScale, cardWidth, 324, false);
+            tutorialCard.localScale = Vector3.one * guideScale;
+        }
         Place(startTutorial, 16, -126, cardWidth, 44, true);
         Place(themeButton, 16, 58, width - 32, 42, false);
 
@@ -255,7 +266,9 @@ public class ProjectionMobileLayout : MonoBehaviour
         }
         else if (lesson && selectedPage == Page.Guide)
         {
-            sceneCamera.rect = new Rect(0, 0, 1, 0.55f);
+            float bottom = Mathf.Clamp(tutorialCard.anchoredPosition.y * scaler.scaleFactor /
+                Screen.height, 0, 0.85f);
+            sceneCamera.rect = new Rect(0, bottom, 1, 1 - bottom);
         }
         else
         {
