@@ -28,33 +28,34 @@ public class ProjectionTutorial : MonoBehaviour
     private float translationMaximum;
 
     private const string IntroPreference = "NCube.IntroCompleted.v1";
-    private const int FourthDimensionRotationStep = 2;
-    private const int MovementStep = 3;
+    private const int MovementStep = 2;
+    private const int FourthDimensionRotationStep = 3;
     private const int FinalStep = 4;
     private int tutorialStep;
-    private bool IsRotationLesson => tutorialStep == 1 || tutorialStep == FourthDimensionRotationStep;
+    public bool IsRotationLesson => tutorialStep == 1 || tutorialStep == FourthDimensionRotationStep;
+    public bool IsMovementLesson => tutorialStep == MovementStep;
     public bool IsTutorialActive { get; private set; }
     public int CurrentStep => tutorialStep;
 
     private static readonly string[] TutorialTitles =
     {
-        "Meet the cube", "Try turning it", "Turn through the fourth dimension",
-        "Move through a 4D cube", "You're ready to explore"
+        "Meet the cube", "Try turning it", "Move through a 4D cube",
+        "Turn through the fourth dimension", "You're ready to explore"
     };
     private static readonly string[] TutorialDescriptions =
     {
         "This is an ordinary 3D cube. Soon you'll explore slices of shapes with more dimensions. Let's start with one simple action at a time.",
         "In the ROTATION panel on the right, press Play rotation or hold a direction button. Watch the cube turn without changing shape. Right-drag the cube to look around it.",
-        "In ROTATION on the right, axes 1 and 4 are selected. Press Play rotation or hold a direction to tilt this 4D cube through the fourth dimension. Watch the 3D slice change shape.",
-        "Keep the rotation you just tried. Rotation is paused. In TRANSLATION on the right, slowly drag Position along axis 4. Watch the slice shrink and disappear. Reset position brings it back.",
+        "This 4D cube is tilted into the fourth dimension. In TRANSLATION on the right, slowly drag Position along axis 4. Watch the slice shrink and disappear. Reset position brings it back.",
+        "In ROTATION on the right, axes 1 and 4 are selected. Press Play rotation or hold a direction to turn this 4D cube through the fourth dimension. Watch the 3D slice change shape.",
         "Keep exploring this 4D slice with the controls on the right. Choose Explore to reveal all the controls. Your shape, view, and rotation will carry over."
     };
     private static readonly string[] MobileTutorialDescriptions =
     {
         TutorialDescriptions[0],
         "Open ROTATE below, then press Play rotation or hold a direction button. Watch the cube turn without changing shape. Drag the cube to look around it.",
-        "Open ROTATE below. Axes 1 and 4 are selected. Press Play rotation or hold a direction to tilt the 4D cube. Watch its 3D slice change shape.",
-        "Keep the rotation you just tried. Open MOVE below and slowly drag Position along axis 4. Watch the slice shrink and disappear. Reset position brings it back.",
+        "This 4D cube is tilted into the fourth dimension. Open MOVE below and slowly drag Position along axis 4. Watch the slice shrink and disappear. Reset position brings it back.",
+        "Open ROTATE below. Axes 1 and 4 are selected. Press Play rotation or hold a direction to turn the 4D cube. Watch its 3D slice change shape.",
         "Keep exploring this 4D slice. Choose Explore to reveal all the controls. Your shape, view, and rotation will carry over."
     };
 
@@ -94,6 +95,14 @@ public class ProjectionTutorial : MonoBehaviour
     {
         input.ResetForTutorial(fourthDimension ? 4 : 3, 1, fourthDimension ? 4 : 2,
             fourthDimension ? 4 : 3);
+        if (fourthDimension)
+        {
+            // An untilted 4D cube keeps the same slice until it suddenly vanishes.
+            // Tilting it makes the slice shrink smoothly as it moves along axis 4.
+            input.nCubeController.Rotate(1, 4, 30 * Mathf.Deg2Rad);
+            input.nCubeController.Rotate(2, 4, 25 * Mathf.Deg2Rad);
+            input.nCubeController.Rotate(3, 4, 20 * Mathf.Deg2Rad);
+        }
         input.nCubeController.FindIntersection();
         viewCamera.SetLocalPositionAndRotation(cameraPosition, cameraRotation);
         if (viewRig != null) { viewRig.SetLocalPositionAndRotation(rigPosition, rigRotation); }
@@ -121,22 +130,30 @@ public class ProjectionTutorial : MonoBehaviour
         tutorialStep = Mathf.Clamp(step, 0, TutorialTitles.Length - 1);
         input.AllowKeyboardRotation = IsRotationLesson || tutorialStep == FinalStep;
         input.AllowRandomizeShortcut = false;
-        if (tutorialStep < FourthDimensionRotationStep) { ResetLessonCube(false); }
-        else if (tutorialStep == FourthDimensionRotationStep)
+        if (tutorialStep < MovementStep) { ResetLessonCube(false); }
+        else if (tutorialStep < FinalStep)
         {
-            if (previousStep < FourthDimensionRotationStep) { ResetLessonCube(true); }
-            // Returning from movement recenters the slice without undoing its rotation.
-            else { input.ResetTranslation(); }
+            // The 4D lessons share one live cube. Start a new one only when arriving from
+            // the 3D lessons, or if the final page was used to choose another dimension.
+            bool hasLessonCube = previousStep >= MovementStep && input.dimensionDropdown.value + 3 == 4;
+            if (!hasLessonCube) { ResetLessonCube(true); }
         }
-        else if (tutorialStep == MovementStep)
+        if (tutorialStep == MovementStep)
         {
-            // Preserve the rotation and view the user just created. Stop both forms
-            // of rotation before hiding that panel so movement is the only change.
+            // Stop both forms of rotation before hiding that panel so movement is the
+            // only change. Returning here keeps any rotation the user made.
             input.SetAutomaticRotation(false);
             input.OnPositiveRotateButtonUp();
             input.OnNegativeRotateButtonUp();
             input.translationAxisDropdown.SetValueWithoutNotify(3);
             input.translationSlider.SetValueWithoutNotify(input.nCubeController.Origin[3]);
+        }
+        else if (tutorialStep == FourthDimensionRotationStep)
+        {
+            // The slice may have been moved out of view, so recenter it before turning.
+            input.ResetTranslation();
+            input.rotationAxisADropdown.value = 0;
+            input.rotationAxisBDropdown.value = 3;
         }
         // The final page continues the live cube and view without resetting them.
         RefreshPresentation();

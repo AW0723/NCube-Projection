@@ -216,7 +216,7 @@ public class ProjectionMobileLayout : MonoBehaviour
         {
             tabs[i].gameObject.SetActive(true);
             bool allowed = !lesson || step == 4 || i <= 1 ||
-                (i == 3 && (step == 1 || step == 2)) || (i == 4 && step == 3);
+                (i == 3 && tutorial.IsRotationLesson) || (i == 4 && tutorial.IsMovementLesson);
             tabs[i].interactable = allowed;
             tabLabels[i].text = (selectedPage == (Page)i ? "> " : "") + pageNames[i];
             tabImages[i].color = templateImage.color;
@@ -224,9 +224,9 @@ public class ProjectionMobileLayout : MonoBehaviour
         }
         cubePanel.gameObject.SetActive(selectedPage == Page.Cube && (!lesson || step == 4));
         rotationPanel.gameObject.SetActive(selectedPage == Page.Rotate &&
-            (!lesson || step == 1 || step == 2 || step == 4));
+            (!lesson || tutorial.IsRotationLesson || step == 4));
         translationPanel.gameObject.SetActive(selectedPage == Page.Move &&
-            (!lesson || step == 3 || step == 4));
+            (!lesson || tutorial.IsMovementLesson || step == 4));
 
         float covered = selectedPage == Page.Cube ? 144 :
             selectedPage == Page.Rotate ? 412 : selectedPage == Page.Move ? 208 : 0;
