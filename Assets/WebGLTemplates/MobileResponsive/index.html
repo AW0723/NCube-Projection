@@ -1,44 +1,189 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-us">
 <head>
   <meta charset="utf-8">
+  <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-  <meta name="theme-color" content="#222324">
+  <meta name="theme-color" content="#231f20">
   <title>N-Cube | Interactive Explorer</title>
   <link rel="icon" type="image/svg+xml" href="TemplateData/favicon.svg">
   <style>
-    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #222324; box-sizing: border-box; }
-    body { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
-    #unity-canvas { display: block; width: 100%; height: 100%; background: #222324; touch-action: none; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #231f20; box-sizing: border-box; }
+    body { position: fixed; inset: 0; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+    #unity-canvas { display: block; width: 100%; height: 100%; background: #231f20; touch-action: none; }
+    #unity-status { position: fixed; inset: 0; display: grid; place-items: center; padding: 24px; box-sizing: border-box; background: #231f20; color: #e9edf1; font: 16px/1.5 system-ui, sans-serif; text-align: center; pointer-events: none; }
+    #unity-status[hidden], #unity-status [hidden] { display: none; }
+    #unity-detail, #unity-message { margin-top: 6px; font-size: 14px; color: #aeb6bd; }
+    #unity-message { max-width: 420px; margin-inline: auto; }
+    #unity-retry { margin-top: 16px; min-height: 44px; padding: 0 20px; border: 1px solid #6b747c; border-radius: 6px; background: transparent; color: inherit; font: inherit; cursor: pointer; pointer-events: auto; }
     @supports (height: 100dvh) { html, body { height: 100dvh; } }
   </style>
 </head>
 <body>
   <canvas id="unity-canvas" tabindex="-1"></canvas>
+  <div id="unity-status">
+    <div>
+      <div id="unity-progress">Loading N-Cube…</div>
+      <div id="unity-detail"></div>
+      <div id="unity-message" role="status"></div>
+      <button id="unity-retry" type="button" hidden>Try again</button>
+    </div>
+  </div>
   <script src="Build/{{{ LOADER_FILENAME }}}"></script>
   <script>
     const canvas = document.querySelector('#unity-canvas');
-    createUnityInstance(canvas, {
-      arguments: [],
-      dataUrl: 'Build/{{{ DATA_FILENAME }}}',
-      frameworkUrl: 'Build/{{{ FRAMEWORK_FILENAME }}}',
+    const status = document.querySelector('#unity-status');
+    const progressText = document.querySelector('#unity-progress');
+    const detailText = document.querySelector('#unity-detail');
+    const messageText = document.querySelector('#unity-message');
+    const retryButton = document.querySelector('#unity-retry');
+    const STALL_MS = 20000;
+    const SLOW_START_MS = 60000;
+    const MAX_ATTEMPTS = 3;
+
+    // Unity's own progress covers only the data file, so it sits at 90% while the much
+    // larger WebAssembly file downloads. Track both here.
+    const load = { data: 0, code: 0, codeTotal: 0, codeReady: false, lastActivity: performance.now(), notice: '', ended: false };
+    const isDownloading = () => load.data < 1 || !load.codeReady;
+
+    // A normal reload keeps the files that have already been cached.
+    retryButton.addEventListener('click', () => location.reload());
+
+    const setText = (element, text) => {
+      if (element.textContent !== text) { element.textContent = text; }
+    };
+    const render = () => {
+      if (load.ended) { return; }
+      const idle = performance.now() - load.lastActivity;
+      let message = load.notice;
+      let canRetry = false;
+      if (isDownloading()) {
+        const code = load.codeReady ? 1 : load.codeTotal ? Math.min(load.code / load.codeTotal, 1) : 0;
+        // The WebAssembly file is about two thirds of the download.
+        setText(progressText, 'Loading N-Cube… ' + Math.floor((load.data + 2 * code) / 3 * 99) + '%');
+        const megabytes = (bytes) => (bytes / 1e6).toFixed(1);
+        setText(detailText, load.codeReady ? 'Downloading scene data'
+          : 'Engine: ' + megabytes(load.code) + (load.codeTotal ? ' of ' + megabytes(load.codeTotal) : '') + ' MB');
+        if (idle > STALL_MS) {
+          message = 'No data has arrived for a while. Your connection to this site may be slow or blocked. ' +
+            'You can keep waiting, try again, or switch networks.';
+          canRetry = true;
+        }
+      } else {
+        setText(progressText, 'Starting N-Cube…');
+        setText(detailText, '');
+        if (idle > SLOW_START_MS) {
+          message = 'Starting is taking longer than expected.';
+          canRetry = true;
+        }
+      }
+      setText(messageText, message);
+      retryButton.hidden = !canRetry;
+    };
+    const renderTimer = setInterval(render, 250);
+    const finish = () => {
+      load.ended = true;
+      clearInterval(renderTimer);
+    };
+    const showError = (error) => {
+      if (load.ended) { return; }
+      // Unity reports a failed data download only as an unrelated parsing error.
+      const reason = load.data > 0 && load.data < 1 || (load.codeReady && load.data < 1)
+        ? 'The scene data did not download.' : (error && error.message) || String(error);
+      finish();
+      console.error(error);
+      setText(progressText, 'N-Cube could not start.');
+      setText(detailText, '');
+      setText(messageText, reason);
+      retryButton.hidden = false;
+    };
+
+    // Compile the WebAssembly file as it arrives, count its bytes, and retry if the
+    // connection drops.
+    const loadEngine = async (url, imports) => {
+      for (let attempt = 1; ; attempt++) {
+        let downloadError = null;
+        load.code = 0;
+        try {
+          let reader;
+          try {
+            const response = await fetch(url, { credentials: 'same-origin' });
+            if (!response.ok) { throw new Error('HTTP ' + response.status); }
+            reader = response.body.getReader();
+          } catch (error) {
+            downloadError = error;
+            throw error;
+          }
+          const counted = new ReadableStream({
+            async pull(controller) {
+              try {
+                const { done, value } = await reader.read();
+                load.lastActivity = performance.now();
+                if (done) { controller.close(); return; }
+                load.code += value.length;
+                load.notice = '';
+                controller.enqueue(value);
+              } catch (error) {
+                downloadError = error;
+                controller.error(error);
+              }
+            },
+            cancel(reason) { return reader.cancel(reason); }
+          });
+          return await WebAssembly.instantiateStreaming(
+            new Response(counted, { headers: { 'Content-Type': 'application/wasm' } }), imports);
+        } catch (error) {
+          if (!downloadError) { throw error; }
+          if (attempt === MAX_ATTEMPTS) {
+            throw new Error('The engine file did not download (' + downloadError.message + ').');
+          }
+          load.notice = 'The download was interrupted. Trying again (' + (attempt + 1) + ' of ' + MAX_ATTEMPTS + ')…';
+          load.lastActivity = performance.now();
+          await new Promise((resolve) => setTimeout(resolve, 2000 * attempt));
+        }
+      }
+    };
+
+    if (typeof createUnityInstance !== 'function') {
+      showError('The Unity loader did not download.');
+    } else {
+      try {
+        createUnityInstance(canvas, {
+          arguments: [],
+          dataUrl: 'Build/{{{ DATA_FILENAME }}}',
+          frameworkUrl: 'Build/{{{ FRAMEWORK_FILENAME }}}',
 #if USE_THREADS
-      workerUrl: 'Build/{{{ WORKER_FILENAME }}}',
+          workerUrl: 'Build/{{{ WORKER_FILENAME }}}',
 #endif
 #if USE_WASM
-      codeUrl: 'Build/{{{ CODE_FILENAME }}}',
+          codeUrl: 'Build/{{{ CODE_FILENAME }}}',
 #endif
-      streamingAssetsUrl: 'StreamingAssets',
-      companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
-      productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
-      productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
-      devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2)
-    }).catch((error) => {
-      const message = document.createElement('p');
-      message.textContent = 'N-Cube could not start: ' + error;
-      message.style.cssText = 'color:white;font:16px sans-serif;padding:24px';
-      document.body.appendChild(message);
-    });
+          streamingAssetsUrl: 'StreamingAssets',
+          companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
+          productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
+          productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
+          devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
+          // Called by Unity's framework with its module as "this".
+          instantiateWasm(imports, onReady) {
+            load.codeTotal = this.wasmFileSize || 0;
+            loadEngine(this.codeUrl, imports).then((result) => {
+              load.codeReady = true;
+              load.lastActivity = performance.now();
+              onReady(result.instance, result.module);
+            }).catch(showError);
+            return {};
+          }
+        }, (progress) => {
+          load.data = Math.min(progress / 0.9, 1);
+          load.lastActivity = performance.now();
+        }).then(() => {
+          finish();
+          status.hidden = true;
+        }).catch(showError);
+      } catch (error) {
+        showError(error);
+      }
+    }
   </script>
 </body>
 </html>

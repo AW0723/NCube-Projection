@@ -43,6 +43,14 @@ public static class WebBuildBranding
         Directory.CreateDirectory(iconDirectory);
         File.Copy(Path.Combine(Application.dataPath, "Editor", "WebBranding", "favicon.svg"),
             Path.Combine(iconDirectory, "favicon.svg"), true);
-        File.WriteAllText(indexPath, head + html.Substring(headEnd.Index), new UTF8Encoding(false));
+        html = head + html.Substring(headEnd.Index);
+
+        // Give each build its own asset URLs so an updated page cannot reuse an older
+        // Unity loader, data file, framework, or WebAssembly module from browser cache.
+        string buildVersion = System.DateTime.UtcNow.Ticks.ToString("x");
+        html = Regex.Replace(html,
+            @"(?<=['""])Build/[^'""]+\.(?:loader\.js|framework\.js|data|wasm)(?=['""])",
+            match => match.Value + "?v=" + buildVersion);
+        File.WriteAllText(indexPath, html, new UTF8Encoding(false));
     }
 }
