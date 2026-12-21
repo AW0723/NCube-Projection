@@ -35,10 +35,14 @@ public class ProjectionTheme : MonoBehaviour
     private Image[] themedImages;
     private Sprite[] originalSprites;
     private Image.Type[] originalImageTypes;
+    private float[] originalMultipliers;
     private Sprite lightPanelSprite;
+    private bool mobileStyle;
     private bool initialized;
 
     public bool IsLight { get; private set; }
+    /// <summary>A white panel with the larger corner radius used on phones.</summary>
+    public Sprite MobilePanelSprite { get; private set; }
 
     private static readonly Color[] DarkPalette =
     {
@@ -72,6 +76,7 @@ public class ProjectionTheme : MonoBehaviour
         themedImages = new Image[graphics.Length];
         originalSprites = new Sprite[graphics.Length];
         originalImageTypes = new Image.Type[graphics.Length];
+        originalMultipliers = new float[graphics.Length];
         for (int i = 0; i < graphics.Length; i++)
         {
             Image image = graphics[i].graphic as Image;
@@ -82,8 +87,11 @@ public class ProjectionTheme : MonoBehaviour
             themedImages[i] = image;
             originalSprites[i] = image.sprite;
             originalImageTypes[i] = image.type;
+            originalMultipliers[i] = image.pixelsPerUnitMultiplier;
         }
-        lightPanelSprite = CreateLightPanelSprite();
+        lightPanelSprite = CreatePanelSprite("Light theme panel", 32, 6, 8, 100);
+        // Three texels per unit keep the corners sharp on high-density screens.
+        MobilePanelSprite = CreatePanelSprite("Mobile panel", 96, 42, 44, 300);
         themeButton.onClick.AddListener(ToggleTheme);
     }
 
@@ -116,6 +124,16 @@ public class ProjectionTheme : MonoBehaviour
         PlayerPrefs.Save();
     }
 
+    public Color GetColor(ColorRole role) => (IsLight ? LightPalette : DarkPalette)[(int)role];
+
+    /// <summary>Switches panels and buttons between the desktop and phone corner styles.</summary>
+    public void SetMobileStyle(bool mobile)
+    {
+        if (mobileStyle == mobile) { return; }
+        mobileStyle = mobile;
+        if (initialized) { ApplyTheme(); }
+    }
+
     private void ApplyTheme()
     {
         // Dropdown lists clone their templates; close a list before restyling its template.
@@ -132,8 +150,12 @@ public class ProjectionTheme : MonoBehaviour
         for (int i = 0; i < themedImages.Length; i++)
         {
             if (themedImages[i] == null) { continue; }
-            themedImages[i].sprite = IsLight ? lightPanelSprite : originalSprites[i];
-            themedImages[i].type = IsLight ? Image.Type.Sliced : originalImageTypes[i];
+            themedImages[i].sprite = mobileStyle ? MobilePanelSprite
+                : IsLight ? lightPanelSprite : originalSprites[i];
+            themedImages[i].type = mobileStyle || IsLight ? Image.Type.Sliced : originalImageTypes[i];
+            // Thin dividers and slider tracks need a smaller radius to keep evenly rounded ends.
+            float mobileMultiplier = graphics[i].role == ColorRole.Divider ? 5 : 1;
+            themedImages[i].pixelsPerUnitMultiplier = mobileStyle ? mobileMultiplier : originalMultipliers[i];
         }
 
         foreach (Selectable control in controls)
@@ -164,12 +186,13 @@ public class ProjectionTheme : MonoBehaviour
         themeButtonLabel.text = IsLight ? "Switch to dark theme" : "Switch to light theme";
     }
 
-    private static Sprite CreateLightPanelSprite()
+    private static Sprite CreatePanelSprite(string name, int size, float radius, float border, float pixelsPerUnit)
     {
-        const int size = 32;
+        float center = (size - 1) / 2f;
+        float straight = center - radius;
         Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
         {
-            name = "Light theme panel",
+            name = name,
             filterMode = FilterMode.Bilinear,
             wrapMode = TextureWrapMode.Clamp
         };
@@ -178,16 +201,16 @@ public class ProjectionTheme : MonoBehaviour
         {
             for (int x = 0; x < size; x++)
             {
-                float dx = Mathf.Max(Mathf.Abs(x - 15.5f) - 9.5f, 0);
-                float dy = Mathf.Max(Mathf.Abs(y - 15.5f) - 9.5f, 0);
+                float dx = Mathf.Max(Mathf.Abs(x - center) - straight, 0);
+                float dy = Mathf.Max(Mathf.Abs(y - center) - straight, 0);
                 pixels[y * size + x] = new Color(1, 1, 1,
-                    Mathf.Clamp01(6.5f - Mathf.Sqrt(dx * dx + dy * dy)));
+                    Mathf.Clamp01(radius + 0.5f - Mathf.Sqrt(dx * dx + dy * dy)));
             }
         }
         texture.SetPixels(pixels);
         texture.Apply(false, true);
         return Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f),
-            100, 0, SpriteMeshType.FullRect, new Vector4(8, 8, 8, 8));
+            pixelsPerUnit, 0, SpriteMeshType.FullRect, Vector4.one * border);
     }
 
     private void OnDestroy()
@@ -198,6 +221,11 @@ public class ProjectionTheme : MonoBehaviour
         {
             Destroy(lightPanelSprite.texture);
             Destroy(lightPanelSprite);
+        }
+        if (MobilePanelSprite != null)
+        {
+            Destroy(MobilePanelSprite.texture);
+            Destroy(MobilePanelSprite);
         }
     }
 }

@@ -9,8 +9,9 @@
   <link rel="icon" type="image/svg+xml" href="TemplateData/favicon.svg">
   <style>
     html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #231f20; box-sizing: border-box; }
-    body { position: fixed; inset: 0; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
-    #unity-canvas { display: block; width: 100%; height: 100%; background: #231f20; touch-action: none; }
+    body { position: fixed; inset: 0; }
+    /* Fill the whole screen, also behind a notch or home indicator. The game keeps its controls clear of them. */
+    #unity-canvas { position: fixed; inset: 0; display: block; width: 100%; height: 100%; background: #231f20; touch-action: none; }
     #unity-status { position: fixed; inset: 0; display: grid; place-items: center; padding: 24px; box-sizing: border-box; background: #231f20; color: #e9edf1; font: 16px/1.5 system-ui, sans-serif; text-align: center; pointer-events: none; }
     #unity-status[hidden], #unity-status [hidden] { display: none; }
     #unity-detail, #unity-message { margin-top: 6px; font-size: 14px; color: #aeb6bd; }

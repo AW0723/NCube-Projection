@@ -53,9 +53,9 @@ public class ProjectionTutorial : MonoBehaviour
     private static readonly string[] MobileTutorialDescriptions =
     {
         TutorialDescriptions[0],
-        "Open ROTATE below, then press Play rotation or hold a direction button. Watch the cube turn without changing shape. Drag the cube to look around it.",
-        "This 4D cube is tilted into the fourth dimension. Open MOVE below and slowly drag Position along axis 4. Watch the slice shrink and disappear. Reset position brings it back.",
-        "Open ROTATE below. Axes 1 and 4 are selected. Press Play rotation or hold a direction to turn the 4D cube. Watch its 3D slice change shape.",
+        "Tap Play rotation or hold an arrow. Watch the cube turn without changing shape. Drag the cube to look around it.",
+        "This 4D cube is tilted into the fourth dimension. Slowly drag the slider to move it along axis 4. Watch the slice shrink and disappear. Reset brings it back.",
+        "Tap Play rotation or hold an arrow to turn the 4D cube between axes 1 and 4. Watch its 3D slice change shape.",
         "Keep exploring this 4D slice. Choose Explore to reveal all the controls. Your shape, view, and rotation will carry over."
     };
 
@@ -201,7 +201,7 @@ public class ProjectionTutorial : MonoBehaviour
         if (IsTutorialActive)
         {
             tutorialTitle.text = TutorialTitles[tutorialStep];
-            description.text = IsMobileLayout ? MobileTutorialDescriptions[tutorialStep] : TutorialDescriptions[tutorialStep];
+            description.text = ProjectionMobileLayout.IsMobile ? MobileTutorialDescriptions[tutorialStep] : TutorialDescriptions[tutorialStep];
             nextLabel.text = tutorialStep == 0 ? "Start" : tutorialStep == TutorialTitles.Length - 1 ? "Explore" : "Next";
         }
         UpdateStepLabel();
@@ -211,9 +211,9 @@ public class ProjectionTutorial : MonoBehaviour
     {
         if (IsTutorialActive)
         {
-            if (IsMobileLayout && tutorialStep > 0 && tutorialStep < FinalStep)
+            if (ProjectionMobileLayout.IsMobile)
             {
-                stepLabel.text = $"{tutorialStep + 1} OF {TutorialTitles.Length}  /  TAP {(tutorialStep == MovementStep ? "MOVE" : "ROTATE")} BELOW";
+                stepLabel.text = $"{tutorialStep + 1} OF {TutorialTitles.Length}";
                 return;
             }
             string context = tutorialStep == MovementStep
@@ -222,9 +222,6 @@ public class ProjectionTutorial : MonoBehaviour
             stepLabel.text = $"{tutorialStep + 1} OF {TutorialTitles.Length}  /  {context}";
         }
     }
-
-    private bool IsMobileLayout => Screen.width < 750 ||
-        (Screen.height < 750 && Screen.width < 1000) || Application.isMobilePlatform;
 
     private void OnDestroy()
     {

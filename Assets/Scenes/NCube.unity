@@ -14090,3 +14090,13 @@ MonoBehaviour:
   orbitHelp: {fileID: 2000000187}
   zoomHelp: {fileID: 2000000201}
   viewHeading: {fileID: 2000000171}
+  viewIcon: {fileID: 21300000, guid: 1e27e5984bddcabc15e7e148f37fb89d, type: 3}
+  cubeIcon: {fileID: 21300000, guid: 0b7f44ff1d645fbde82cb0654976e1ad, type: 3}
+  rotateIcon: {fileID: 21300000, guid: 3789bee1decc3d3912cddab1506b1775, type: 3}
+  moveIcon: {fileID: 21300000, guid: a7b34ae69e93095dffb63f5c9401fa98, type: 3}
+  guideIcon: {fileID: 21300000, guid: d72211b11760679a740bbba8ab83e636, type: 3}
+  lightIcon: {fileID: 21300000, guid: add4c4071db34d58dcecbbc8cdbc9e27, type: 3}
+  darkIcon: {fileID: 21300000, guid: 962e1823592088b8ebf7f735a923cd28, type: 3}
+  arrowIcon: {fileID: 21300000, guid: 06029c71acbbd8768b3fea2e5a30b507, type: 3}
+  chevronIcon: {fileID: 21300000, guid: 475c90f5f2280ddceb5d02ec267725a3, type: 3}
+  checkIcon: {fileID: 21300000, guid: f7c7cdf2f48635871f4a6379bd4bdaaf, type: 3}
