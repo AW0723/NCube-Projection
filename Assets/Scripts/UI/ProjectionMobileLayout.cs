@@ -6,7 +6,7 @@ using UnityEngine.UI;
 /// <summary>
 /// Phone layout: a tab bar that opens bottom sheets over a full-screen view. The tutorial
 /// replaces the tab bar with one sheet that holds both the lesson and its control.
-/// Landscape uses a side rail and a floating card instead.
+/// Landscape uses a side rail on the right and a floating card beside it instead.
 /// </summary>
 [DefaultExecutionOrder(200)]
 public class ProjectionMobileLayout : MonoBehaviour
@@ -273,19 +273,21 @@ public class ProjectionMobileLayout : MonoBehaviour
 
         // The part of the screen left for the cube.
         float left = 0;
+        float right = width - insetRight;
         float bottom = 0;
         float sheetX, sheetTop, fit;
         if (landscape)
         {
-            left = insetLeft + (lesson ? 0 : RailWidth);
-            sheetX = left + 12;
+            // Keep the tabs and panels on the right, within reach of the right thumb.
+            right -= lesson ? 0 : RailWidth;
             float usableHeight = height - insetTop - insetBottom;
             fit = Mathf.Min(1, (usableHeight - 24) / Mathf.Max(1, sheetHeight));
+            sheetX = right - 12 - sheetWidth * fit;
             sheetTop = insetBottom + (usableHeight + sheetHeight * fit) / 2;
             if (sheet != null)
             {
                 Place(sheet, sheetX, sheetTop, sheetWidth, sheetHeight, false);
-                left = sheetX + sheetWidth * fit;
+                right = sheetX;
             }
         }
         else
@@ -312,7 +314,6 @@ public class ProjectionMobileLayout : MonoBehaviour
         }
 
         LayoutTabs(width, height, landscape);
-        float right = width - insetRight;
         LayoutHeader(right, Mathf.Max(left, insetLeft) + Margin, lesson);
         if (!lesson && page == Page.View)
         {
@@ -339,8 +340,8 @@ public class ProjectionMobileLayout : MonoBehaviour
         float tabHeight = landscape ? Mathf.Min(72, innerHeight / tabs.Length) : BarHeight;
         if (landscape)
         {
-            PlaceOwn(bar.rectTransform, 0, 0, insetLeft + RailWidth, height);
-            PlaceOwn(barDivider.rectTransform, insetLeft + RailWidth - 1, 0, 1, height);
+            PlaceOwn(bar.rectTransform, width - insetRight - RailWidth, 0, RailWidth + insetRight, height);
+            PlaceOwn(barDivider.rectTransform, 0, 0, 1, height);
         }
         else
         {
@@ -348,7 +349,7 @@ public class ProjectionMobileLayout : MonoBehaviour
             PlaceOwn(bar.rectTransform, 0, barHeight - height, width, barHeight);
             PlaceOwn(barDivider.rectTransform, 0, 0, width, 1);
         }
-        float startX = insetLeft + (landscape ? 0 : (innerWidth - tabWidth * tabs.Length) / 2);
+        float startX = landscape ? 0 : insetLeft + (innerWidth - tabWidth * tabs.Length) / 2;
         float startY = landscape ? insetTop + (innerHeight - tabHeight * tabs.Length) / 2 : 0;
         for (int i = 0; i < tabs.Length; i++)
         {
